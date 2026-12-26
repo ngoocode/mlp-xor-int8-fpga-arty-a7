@@ -12,7 +12,7 @@ Hệ thống được xây dựng theo mô hình đồng thiết kế phần c�
 - **Lõi tính toán suy luận (`mlp_xor_core.v`):** Kiến trúc mạng đa tầng `MLP 2-4-1` dùng số nguyên có dấu `int8` theo chuẩn dấu phẩy tĩnh `Q2.5` (hệ số tỉ lệ `S = 32`, `shift_l1 = 5`, `shift_l2 = 5`), thiết kế pipeline 2 tầng dùng chung 2 bộ nhân `8×8` có dấu với máy trạng thái `12` trạng thái (`S_IDLE` đến `S_L2_OUT`), thực thi lớp ẩn 4 nơ-ron `ReLU` bão hòa `[0, 127]` và lớp ra tích lũy 24-bit bão hòa `int16` trong đúng `11` chu kỳ xung nhịp (`110 ns` tại `100 MHz`).
 - **Lớp giao tiếp AXI4-Lite Slave (`mlp_xor_ip_v1_0.v`):** Đóng gói chuẩn IP `user.org:user:mlp_xor_ip:1.0`, cung cấp `12` thanh ghi 32-bit (`0x00–0x2C`), đóng gói 4 tham số `int8` vào mỗi thanh ghi 32-bit, hỗ trợ nạp động và đọc ngược toàn bộ `17` tham số trọng số, độ lệch (`W1`, `B1`, `W2`, `B2`) cùng cấu hình dịch bit mà không cần tổng hợp lại phần cứng.
 - **Hệ thống SoC MicroBlaze (`system.bd`):** Tích hợp bộ xử lý mềm `microblaze_0` kèm `64 KB` BRAM nội bộ qua `ILMB/DLMB`, khối gỡ lỗi JTAG `mdm_1`, khối tăng tốc `mlp_xor_ip_0` (`0x0001_0000`), `axi_gpio_0` (`0x4000_0000`), `axi_uartlite_0` (`0x4060_0000`, `115200 bps`, `8N1`) và `axi_timer_0` (`0x41C0_0000`).
-- **Phần mềm điều khiển & huấn luyện (`vitis_src/`, `python/`):** Chương trình Python `train_mlp_xor.py` huấn luyện lan truyền ngược, lượng tử hóa `Q2.5` (sai số logit cực đại `0,0589`) và sinh tự động `mlp_weights.h`, `tb_vectors.vh`; firmware C bare-metal trên Vitis hỗ trợ nạp trọng số từ mảng C tích hợp (Kiểu A), nạp trực tiếp `19` tham số từ PC qua UART (Kiểu B bằng `send_weights_uart.py`), chống dội công tắc phần mềm `25 ms` và đo chu kỳ tăng tốc thực tế.
+- **Phần mềm điều khiển & huấn luyện (`vitis_src/`, `python/`):** Chương trình Python `train_mlp_xor.py` huấn luyện lan truyền ngược, lượng tử hóa `Q2.5` (sai số logit cực đại `0,0589`) và sinh tự động `mlp_weights.h`, `tb_vectors.vh`; firmware C bare-metal trên Vitis hỗ trợ nạp trọng số từ mảng C tích hợp (Kiểu A), nạp trực tiếp `19` tham số từ PC qua UART (Kiểu B bằng `send_weights_uart.py`), chống dội công tắc phần mềm `25 ms` và đo chu kỳ thực thi thực tế.
 
 ## 2. Cấu trúc thư mục
 
@@ -39,7 +39,7 @@ mlp-xor-int8-fpga-arty-a7/
 │   ├── mlp_xor_driver.c                   # Driver AXI4-Lite & hàm tham chiếu phần mềm
 │   └── mlp_weights.h
 ├── scripts/                               # 9 script Tcl tự động hóa Vivado / Vitis / XSim
-└── docs/images/                           # Ảnh sơ đồ khối, mô phỏng XSim, Vivado & kiểm thử kit
+└── docs/images/                           # Ảnh mô phỏng XSim & kiểm thử thực tế trên kit
 ```
 
 ## 3. Ánh xạ điều khiển trên kit Arty A7-35T & Bản đồ thanh ghi IP
@@ -84,61 +84,25 @@ Hai testbench tự kiểm tra sử dụng chung bộ vector chuẩn `python/gene
 - **Kiểm thử đơn vị lõi (`ip_repo/mlp_xor_ip/tb/tb_mlp_xor_core.v`):** Đạt `11/11 PASS` (`err_cnt = 0` tại `2.115 ns`), gồm 4 tổ hợp `XOR`, 4 tổ hợp `XNOR` đổi trọng số động (`w1_00` chuyển `-92 → -39 → 127 → -92`), 1 trường hợp biên kiểm tra cắt âm `ReLU` (`h1 = 0`) kết hợp bão hòa trần `+127` (`h0 = 127`, `y_logit = 127`), và 2 phép kiểm tra `soft_rst` giữa chừng cùng phục hồi.
 - **Kiểm thử toàn khối IP qua AXI4-Lite (`ip_repo/mlp_xor_ip/tb/tb_mlp_xor_ip.v`):** Đạt `13/13 PASS` (`err_cnt = 0` tại `5.015 ns`), gồm kiểm tra `IP_ID = 0x4D58`, phản hồi `BRESP/RRESP = 2'b00`, ghi và đọc ngược đủ 6 thanh ghi cấu hình/trọng số (`0x08–0x20`) cho `XOR` và nạp đè `XNOR` không reset `aresetn`, đủ 8 tổ hợp `XOR`/`XNOR`, và kiểm tra lệnh `SOFT_RST` qua `REG_CTRL = 0x02` xóa sạch lõi nhưng vẫn giữ nguyên thanh ghi trọng số.
 
-#### Toàn cảnh mô phỏng đơn vị lõi `mlp_xor_core` (`11/11 PASS`, `2.115 ns`)
+#### Mô phỏng đơn vị lõi `mlp_xor_core` (`11/11 PASS`, `2.115 ns`)
 ![Mô phỏng toàn cảnh lõi mlp_xor_core](docs/images/TH0_waveform_core.png)
 
-#### Phóng to một chu trình suy luận `XOR (0,1)` theo pipeline `11` chu kỳ (`state: 0 → 11 → 0`)
-![Phóng to pipeline 11 chu kỳ lõi mlp_xor_core](docs/images/TH0_waveform_core_zoom.png)
-
-#### Toàn cảnh mô phỏng toàn khối IP `mlp_xor_ip_v1_0` qua bus AXI4-Lite (`13/13 PASS`, `5.015 ns`)
+#### Mô phỏng toàn khối IP `mlp_xor_ip_v1_0` qua bus AXI4-Lite (`13/13 PASS`, `5.015 ns`)
 ![Mô phỏng toàn cảnh IP AXI4-Lite](docs/images/TH0_waveform_ip.png)
 
-#### Phóng to giao dịch AXI4-Lite pha `CHK_ID` (`0x04 → 0x4D580000`) và `LOAD_XOR` (`0x08–0x20`)
-![Phóng to giao dịch AXI4-Lite](docs/images/TH0_waveform_ip_zoom.png)
-
 ---
 
-### 4.2. Tổng hợp hệ thống, tài nguyên và định thời (Vivado 2022.2)
-
-Sau bước tối ưu hóa kiến trúc pipeline 2 tầng dùng chung 2 bộ nhân `int8`, tài nguyên khối `mlp_xor_ip_0` giảm từ `873 LUT` xuống `636 LUT` (`-27,1%`), khắc phục hoàn toàn vi phạm định thời (`WNS` cải thiện từ `-3,519 ns` lên `+0,969 ns`, `0 / 6.748` điểm vi phạm tại `100 MHz`, tần số tối đa ước tính `Fmax ≈ 110,73 MHz`).
-
-| Thành phần | Slice LUTs | Flip-Flops | RAMB36 | DSP48E1 |
-| :--- | :---: | :---: | :---: | :---: |
-| **Toàn hệ thống SoC (`xc7a35ticsg324-1L`)** | `2.366 / 20.800` (`11,38%`) | `2.122 / 41.600` (`5,10%`) | `16 / 50` (`32,00%`) | `0 / 90` (`0%`) |
-| Riêng `mlp_xor_ip_0` (`u_core` + AXI4-Lite) | `636` (`3,06%`) | `482` (`1,16%`) | `0` | `0` |
-| `microblaze_0` | `1.049` | `934` | `0` | `0` |
-
-#### Sơ đồ Block Design hệ thống SoC (`system.bd`) và phân bố địa chỉ Address Editor
-![Sơ đồ Block Design trên Vivado 2022.2](docs/images/bd_system.png)
-
-![Cấu hình Address Editor trên Vivado 2022.2](docs/images/vivado_address_editor.png)
-
-#### Báo cáo tài nguyên phân cấp và định thời sau bố trí nối dây (`100 MHz`)
-![Báo cáo tài nguyên Vivado](docs/images/vivado_utilization.png)
-
-![Báo cáo định thời 100 MHz trên Vivado](docs/images/vivado_timing.png)
-
----
-
-### 4.3. Kiểm thử thực tế trên phần cứng
+### 4.2. Kiểm thử thực tế trên phần cứng
 
 #### Video demo hoạt động thực tế
 Xem trực tiếp video kiểm thử 4 kịch bản thực tế (chế độ `XOR` qua `SW0–SW1`, chuyển trọng số động `XNOR` qua `SW2`, huấn luyện mới & nạp cổng `AND` từ Python qua UART, đọc ngược thanh ghi `d` & bắt lỗi `w`) trên YouTube:
 - Liên kết YouTube: **[IP suy luận mạng nơ-ron MLP 2-4-1 INT8 giải bài toán XOR trên kit Arty A7-35T](https://youtube.com/shorts/3wxQPRsvlRs)**
 
-#### Tổng hợp hiệu năng đo thực tế bằng `axi_timer_0` tại `100 MHz`
-
-| Mô hình | Lõi IP (chu kỳ) | HW + AXI (chu kỳ) | SW MicroBlaze `-O2` (chu kỳ) | Tăng tốc HW + AXI | Tăng tốc Lõi IP |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| `XOR` | `11` (`110 ns`) | `159` (`1,59 us`) | `829` (`8,29 us`) | `5,21x` | `75,36x` |
-| `XNOR` | `11` (`110 ns`) | `159` (`1,59 us`) | `796` (`7,96 us`) | `5,01x` | `72,36x` |
-| `AND` | `11` (`110 ns`) | `159` (`1,59 us`) | `811` (`8,11 us`) | `5,10x` | `73,73x` |
-
 ---
 
 #### Trường hợp 1: Tự kiểm tra khi khởi động (`IP_ID = 0x4D58`) và đo tăng tốc HW / SW (Kiểu A)
 
-| Nhật ký khởi động & Benchmark `XOR` / `XNOR` (`4/4 PASS`) | Bảng lệnh tương tác Menu UART |
+| Nhật ký khởi động & kiểm chứng `XOR` / `XNOR` (`4/4 PASS`) | Bảng lệnh tương tác Menu UART |
 | :---: | :---: |
 | ![TH1 Boot 1](docs/images/TH1_boot_1.png) | ![TH1 Boot 2](docs/images/TH1_boot_2.png) |
 
