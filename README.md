@@ -4,7 +4,7 @@
 - **Sinh viên thực hiện:** Lê Văn Dương — MSSV: `DT070211`
 - **Giảng viên hướng dẫn:** ThS. Nguyễn Thanh Ngọc
 - **Công cụ & Phần cứng:** Xilinx Vivado & Vitis 2022.2, Digilent Arty A7-35T (`XC7A35TICSG324-1L`), Python 3 (thư viện chuẩn)
-- **Video demo hoạt động thực tế:** [Xem trên YouTube](https://youtube.com/shorts/3wxQPRsvlRs)
+- **Video demo hoạt động thực tế:** [Xem trên YouTube](https://youtube.com/shorts/3wxQPRsvlRs) | [Tệp MP4](video/Demo_MLP_XOR_IP_ArtyA7_LeVanDuong_DT070211.mp4)
 - **Báo cáo PDF:** [BaoCao_TKHTN_MLP_XOR_IP_LeVanDuong_DT070211.pdf](report/BaoCao_TKHTN_MLP_XOR_IP_LeVanDuong_DT070211.pdf)
 
 ## 1. Tổng quan thiết kế
@@ -40,7 +40,8 @@ mlp-xor-int8-fpga-arty-a7/
 │   └── mlp_weights.h
 ├── scripts/                               # 9 script Tcl tự động hóa Vivado / Vitis / XSim
 ├── docs/images/                           # Ảnh mô phỏng XSim & kiểm thử thực tế trên kit
-└── report/                                # Báo cáo môn học Thiết kế hệ thống nhúng (PDF)
+├── report/                                # Báo cáo môn học Thiết kế hệ thống nhúng (PDF)
+└── video/                                 # Video demo hoạt động thực tế (Demo_MLP_XOR_IP_ArtyA7_LeVanDuong_DT070211.mp4)
 ```
 
 ## 3. Ánh xạ điều khiển trên kit Arty A7-35T & Bản đồ thanh ghi IP
@@ -104,6 +105,7 @@ Hai testbench tự kiểm tra sử dụng chung bộ vector chuẩn `python/gene
 #### Video demo hoạt động thực tế
 Xem trực tiếp video kiểm thử 4 kịch bản thực tế (chế độ `XOR` qua `SW0–SW1`, chuyển trọng số động `XNOR` qua `SW2`, huấn luyện mới & nạp cổng `AND` từ Python qua UART, đọc ngược thanh ghi `d` & bắt lỗi `w`) trên YouTube:
 - Liên kết YouTube: **[IP suy luận mạng nơ-ron MLP 2-4-1 INT8 giải bài toán XOR trên kit Arty A7-35T](https://youtube.com/shorts/3wxQPRsvlRs)**
+- Tệp MP4 trực tiếp trong kho: **[Demo_MLP_XOR_IP_ArtyA7_LeVanDuong_DT070211.mp4](video/Demo_MLP_XOR_IP_ArtyA7_LeVanDuong_DT070211.mp4)**
 
 ---
 
