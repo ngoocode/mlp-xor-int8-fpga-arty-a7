@@ -4,6 +4,7 @@
 - **Giảng viên hướng dẫn:** ThS. Nguyễn Thanh Ngọc
 - **Công cụ & Phần cứng:** Xilinx Vivado & Vitis 2022.2, Digilent Arty A7-35T (`XC7A35TICSG324-1L`), Python 3 (thư viện chuẩn)
 - **Video demo hoạt động thực tế:** [Xem trên YouTube](https://youtube.com/shorts/3wxQPRsvlRs)
+- **Báo cáo PDF:** [BaoCao_TKHTN_MLP_XOR_IP_LeVanDuong_DT070211.pdf](report/BaoCao_TKHTN_MLP_XOR_IP_LeVanDuong_DT070211.pdf)
 
 ## 1. Tổng quan thiết kế
 
@@ -37,7 +38,8 @@ mlp-xor-int8-fpga-arty-a7/
 │   ├── mlp_xor_driver.c                   # Driver AXI4-Lite & hàm tham chiếu phần mềm
 │   └── mlp_weights.h
 ├── scripts/                               # 9 script Tcl tự động hóa Vivado / Vitis / XSim
-└── docs/images/                           # Ảnh mô phỏng XSim & kiểm thử thực tế trên kit
+├── docs/images/                           # Ảnh mô phỏng XSim & kiểm thử thực tế trên kit
+└── report/                                # Báo cáo môn học Thiết kế hệ thống nhúng (PDF)
 ```
 
 ## 3. Ánh xạ điều khiển trên kit Arty A7-35T & Bản đồ thanh ghi IP
