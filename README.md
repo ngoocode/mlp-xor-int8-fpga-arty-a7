@@ -1,5 +1,6 @@
 # Thiết kế IP suy luận mạng nơ-ron MLP 2-4-1 INT8 giải bài toán XOR với trọng số nạp từ phần mềm trên kit FPGA Digilent Arty A7-35T
 
+- **Môn học:** Thiết kế hệ thống nhúng
 - **Sinh viên thực hiện:** Lê Văn Dương — MSSV: `DT070211`
 - **Giảng viên hướng dẫn:** ThS. Nguyễn Thanh Ngọc
 - **Công cụ & Phần cứng:** Xilinx Vivado & Vitis 2022.2, Digilent Arty A7-35T (`XC7A35TICSG324-1L`), Python 3 (thư viện chuẩn)
@@ -10,10 +11,10 @@
 
 Hệ thống được xây dựng theo mô hình đồng thiết kế phần cứng – phần mềm chạy đồng bộ trên miền xung nhịp `sys_clk = 100 MHz` từ IP Clocking Wizard (`clk_wiz_0`), tích hợp:
 
-- **Lõi tính toán suy luận (`mlp_xor_core.v`):** Kiến trúc mạng đa tầng `MLP 2-4-1` dùng số nguyên có dấu `int8` theo chuẩn dấu phẩy tĩnh `Q2.5` (hệ số tỉ lệ `S = 32`, `shift_l1 = 5`, `shift_l2 = 5`), thiết kế pipeline 2 tầng dùng chung 2 bộ nhân `8×8` có dấu với máy trạng thái `12` trạng thái (`S_IDLE` đến `S_L2_OUT`), thực thi lớp ẩn 4 nơ-ron `ReLU` bão hòa `[0, 127]` và lớp ra tích lũy 24-bit bão hòa `int16` trong đúng `11` chu kỳ xung nhịp (`110 ns` tại `100 MHz`).
-- **Lớp giao tiếp AXI4-Lite Slave (`mlp_xor_ip_v1_0.v`):** Đóng gói chuẩn IP `user.org:user:mlp_xor_ip:1.0`, cung cấp `12` thanh ghi 32-bit (`0x00–0x2C`), đóng gói 4 tham số `int8` vào mỗi thanh ghi 32-bit, hỗ trợ nạp động và đọc ngược toàn bộ `17` tham số trọng số, độ lệch (`W1`, `B1`, `W2`, `B2`) cùng cấu hình dịch bit mà không cần tổng hợp lại phần cứng.
+- **Lõi tính toán suy luận (`mlp_xor_core.v`):** Kiến trúc máy trạng thái tuần tự đa chu kỳ dùng chung 2 bộ nhân `8×8` có dấu kết hợp đường dữ liệu pipeline 2 tầng nội bộ (`12` trạng thái từ `S_IDLE` đến `S_L2_OUT`), triển khai mạng `MLP 2-4-1` số nguyên có dấu `int8` theo chuẩn dấu phẩy tĩnh `Q2.5` (hệ số tỉ lệ `S = 32`, `shift_l1 = shift_l2 = 5`), thực thi lớp ẩn 4 nơ-ron `ReLU` bão hòa `[0, 127]` và lớp ra tích lũy 24-bit bão hòa `int16` trong đúng `11` chu kỳ xung nhịp (`110 ns` tại `100 MHz`).
+- **Lớp giao tiếp AXI4-Lite Slave (`mlp_xor_ip_v1_0.v`):** Đóng gói chuẩn IP `user.org:user:mlp_xor_ip:1.0`, cung cấp `12` thanh ghi 32-bit (`0x00–0x2C`), đóng gói 4 tham số `int8` vào mỗi thanh ghi 32-bit, hỗ trợ nạp động và đọc ngược toàn bộ `17` tham số mô hình (`12` trọng số `W1`, `W2` và `5` độ lệch `B1`, `B2`) cùng `2` thông số cấu hình dịch bit (`shift_l1`, `shift_l2`) mà không cần tổng hợp lại phần cứng.
 - **Hệ thống SoC MicroBlaze (`system.bd`):** Tích hợp bộ xử lý mềm `microblaze_0` kèm `64 KB` BRAM nội bộ qua `ILMB/DLMB`, khối gỡ lỗi JTAG `mdm_1`, khối tăng tốc `mlp_xor_ip_0` (`0x0001_0000`), `axi_gpio_0` (`0x4000_0000`), `axi_uartlite_0` (`0x4060_0000`, `115200 bps`, `8N1`) và `axi_timer_0` (`0x41C0_0000`).
-- **Phần mềm điều khiển & huấn luyện (`vitis_src/`, `python/`):** Chương trình Python `train_mlp_xor.py` huấn luyện lan truyền ngược, lượng tử hóa `Q2.5` (sai số logit cực đại `0,0589`) và sinh tự động `mlp_weights.h`, `tb_vectors.vh`; firmware C bare-metal trên Vitis hỗ trợ nạp trọng số từ mảng C tích hợp (Kiểu A), nạp trực tiếp `19` tham số từ PC qua UART (Kiểu B bằng `send_weights_uart.py`), chống dội công tắc phần mềm `25 ms` và đo chu kỳ thực thi thực tế.
+- **Phần mềm điều khiển & huấn luyện (`vitis_src/`, `python/`):** Chương trình Python `train_mlp_xor.py` huấn luyện lan truyền ngược, lượng tử hóa `Q2.5` (sai số logit cực đại `0,0589`) và sinh tự động `mlp_weights.h`, `tb_vectors.vh`; firmware C bare-metal trên Vitis hỗ trợ nạp tham số từ mảng C tích hợp (Kiểu A), nạp trực tiếp gói `19` số nguyên (`2` thông số dịch bit kèm `17` tham số mô hình) từ PC qua UART (Kiểu B bằng `send_weights_uart.py`), chống dội công tắc phần mềm `25 ms` và đo chu kỳ thực thi thực tế.
 
 ## 2. Cấu trúc thư mục
 
@@ -22,7 +23,7 @@ mlp-xor-int8-fpga-arty-a7/
 ├── ip_repo/mlp_xor_ip/                    # Custom IP AXI4-Lite đóng gói cho Vivado
 │   ├── component.xml
 │   ├── hdl/
-│   │   ├── mlp_xor_core.v                 # Lõi tính toán pipeline 2 tầng (11 chu kỳ)
+│   │   ├── mlp_xor_core.v                 # Lõi tuần tự đa chu kỳ dùng chung bộ nhân, 2 tầng (11 chu kỳ)
 │   │   └── mlp_xor_ip_v1_0.v              # Giao diện AXI4-Lite Slave (12 thanh ghi)
 │   ├── tb/
 │   │   ├── tb_mlp_xor_core.v              # Unit testbench lõi tính toán (11/11 PASS)
@@ -50,27 +51,27 @@ mlp-xor-int8-fpga-arty-a7/
 | :--- | :--- |
 | `SW0` | Ngõ vào `x0` (`0` ứng với `0`; `1` ứng với `+32` theo chuẩn `Q2.5`) |
 | `SW1` | Ngõ vào `x1` (`0` ứng với `0`; `1` ứng với `+32` theo chuẩn `Q2.5`) |
-| `SW2` | Chuyển bộ trọng số nạp động (`0`: mô hình `XOR`; `1`: mô hình `XNOR`) |
+| `SW2` | Chuyển bộ trọng số nạp động theo sự kiện đảo cạnh (về `0`: `XOR`; lên `1`: `XNOR`; giữ nguyên mô hình UART khi chỉ gạt `SW0`/`SW1`) |
 | `SW3` | Dự phòng (được lọc qua mặt nạ `0x7U`) |
 | `LD4` (bit `0`) | Hiển thị nhãn dự đoán `y_pred` (sáng ứng với `1`, tắt ứng với `0`) |
 | `LD5` (bit `1`) | Chỉ báo trạng thái ngõ vào `x0` (`SW0`) |
 | `LD6` (bit `2`) | Chỉ báo trạng thái ngõ vào `x1` (`SW1`) |
-| `LD7` (bit `3`) | Chỉ báo mô hình đang nạp (tắt khi chạy `XOR`; sáng khi chạy `XNOR` hoặc nạp UART) |
-| `USB-UART` | Giao tiếp Serial `115200 bps`, `8N1`: Menu phím `1`, `2`, `t`, `d`, `h` và nạp 19 tham số qua phím `w` |
+| `LD7` (bit `3`) | Chỉ báo mô hình đang nạp (tắt khi chạy `XOR`; sáng khi chạy `XNOR` hoặc mô hình tùy biến nạp qua UART) |
+| `USB-UART` | Giao tiếp Serial `115200 bps`, `8N1`: Menu phím `1`, `2`, `t`, `d`, `h` và nạp gói `19` số nguyên (`2` dịch bit + `17` tham số mô hình) qua phím `w` |
 
 ### 3.2. Bản đồ 12 thanh ghi AXI4-Lite (`0x0001_0000`)
 
 | Offset | Tên thanh ghi | Quyền | Phân bố bit và chức năng |
 | :--- | :--- | :---: | :--- |
-| `0x00` | `REG_CTRL` | W | `[0]=START` tự xóa sau 1 chu kỳ; `[1]=SOFT_RST` đặt lại mềm lõi tính toán |
+| `0x00` | `REG_CTRL` | WO | `[0]=START` tự xóa sau 1 chu kỳ, khóa khi `BUSY=1`; `[1]=SOFT_RST` đặt lại mềm lõi |
 | `0x04` | `REG_STATUS` | RO | `[0]=DONE`; `[1]=BUSY`; `[31:16]=IP_ID` (`0x4D58` = `"MX"`) |
-| `0x08` | `REG_CONFIG` | R/W | `[3:0]=SHIFT_L1` (mặc định `5`); `[7:4]=SHIFT_L2` (mặc định `5`) |
-| `0x0C` | `REG_INPUT` | R/W | `[7:0]=x0` (`int8`); `[15:8]=x1` (`int8`) |
+| `0x08` | `REG_CONFIG` | R/W | `[3:0]=SHIFT_L1` (mặc định `5`); `[7:4]=SHIFT_L2` (mặc định `5`); `[31:8]` dự phòng |
+| `0x0C` | `REG_INPUT` | R/W | `[7:0]=x0` (`int8`); `[15:8]=x1` (`int8`); `[31:16]` dự phòng |
 | `0x10` | `REG_W1_01` | R/W | Đóng gói `W1[0][0]`, `W1[0][1]`, `W1[1][0]`, `W1[1][1]` |
 | `0x14` | `REG_W1_23` | R/W | Đóng gói `W1[2][0]`, `W1[2][1]`, `W1[3][0]`, `W1[3][1]` |
 | `0x18` | `REG_B1` | R/W | Đóng gói `B1[0]`, `B1[1]`, `B1[2]`, `B1[3]` |
 | `0x1C` | `REG_W2` | R/W | Đóng gói `W2[0]`, `W2[1]`, `W2[2]`, `W2[3]` |
-| `0x20` | `REG_B2` | R/W | `[7:0]=B2` (`int8`), các bit `[31:8]=0` |
+| `0x20` | `REG_B2` | R/W | `[7:0]=B2` (`int8`) đưa vào lõi; `[31:8]` lưu dự phòng |
 | `0x24` | `REG_OUTPUT` | RO | `[0]=y_pred`; `[31:16]=y_logit` (`int16` có dấu) |
 | `0x28` | `REG_HIDDEN` | RO | Đóng gói 4 ngõ ra lớp ẩn `h0`, `h1`, `h2`, `h3` |
 | `0x2C` | `REG_CYCLES` | RO | `[31:0]=cycle_count` đếm độ trễ suy luận lõi (`11` chu kỳ) |
@@ -81,16 +82,16 @@ mlp-xor-int8-fpga-arty-a7/
 
 Hai testbench tự kiểm tra sử dụng chung bộ vector chuẩn `python/generated/tb_vectors.vh` xác minh khớp `100%` từng bit với mô hình số nguyên Python tại tần số `100 MHz`:
 
-- **Kiểm thử đơn vị lõi (`ip_repo/mlp_xor_ip/tb/tb_mlp_xor_core.v`):** Đạt `11/11 PASS` (`err_cnt = 0` tại `2.115 ns`), gồm 4 tổ hợp `XOR`, 4 tổ hợp `XNOR` đổi trọng số động (`w1_00` chuyển `-92 → -39 → 127 → -92`), 1 trường hợp biên kiểm tra cắt âm `ReLU` (`h1 = 0`) kết hợp bão hòa trần `+127` (`h0 = 127`, `y_logit = 127`), và 2 phép kiểm tra `soft_rst` giữa chừng cùng phục hồi.
-- **Kiểm thử toàn khối IP qua AXI4-Lite (`ip_repo/mlp_xor_ip/tb/tb_mlp_xor_ip.v`):** Đạt `13/13 PASS` (`err_cnt = 0` tại `5.015 ns`), gồm kiểm tra `IP_ID = 0x4D58`, phản hồi `BRESP/RRESP = 2'b00`, ghi và đọc ngược đủ 6 thanh ghi cấu hình/trọng số (`0x08–0x20`) cho `XOR` và nạp đè `XNOR` không reset `aresetn`, đủ 8 tổ hợp `XOR`/`XNOR`, và kiểm tra lệnh `SOFT_RST` qua `REG_CTRL = 0x02` xóa sạch lõi nhưng vẫn giữ nguyên thanh ghi trọng số.
+- **Kiểm thử đơn vị lõi (`ip_repo/mlp_xor_ip/tb/tb_mlp_xor_core.v`):** Đạt `11/11 PASS` (`err_cnt = 0` tại `2115 ns`), gồm 4 tổ hợp `XOR`, 4 tổ hợp `XNOR` đổi trọng số động (`w1_00` chuyển `-92 → -39 → 127 → -92`), 1 trường hợp biên kiểm tra cắt âm `ReLU` (`h1 = 0`) kết hợp bão hòa trần `+127` (`h0 = 127`, `y_logit = 127`), và 2 phép kiểm tra `soft_rst` giữa chừng cùng phục hồi.
+- **Kiểm thử toàn khối IP qua AXI4-Lite (`ip_repo/mlp_xor_ip/tb/tb_mlp_xor_ip.v`):** Đạt `13/13 PASS` (`err_cnt = 0` tại `5015 ns`), gồm kiểm tra `IP_ID = 0x4D58`, phản hồi `BRESP/RRESP = 2'b00`, ghi và đọc ngược đủ 6 thanh ghi cấu hình/trọng số (`0x08–0x20`) cho `XOR` và nạp đè `XNOR` không reset `aresetn`, đủ 8 tổ hợp `XOR`/`XNOR`, và kiểm tra lệnh `SOFT_RST` qua `REG_CTRL = 0x02` xóa sạch lõi nhưng vẫn giữ nguyên thanh ghi trọng số.
 
-#### Toàn cảnh mô phỏng đơn vị lõi `mlp_xor_core` (`11/11 PASS`, `2.115 ns`)
+#### Toàn cảnh mô phỏng đơn vị lõi `mlp_xor_core` (`11/11 PASS`, `2115 ns`)
 ![Mô phỏng toàn cảnh lõi mlp_xor_core](docs/images/TH0_waveform_core.png)
 
-#### Phóng to một chu trình suy luận `XOR (0,1)` theo pipeline `11` chu kỳ (`state: 0 → 11 → 0`)
-![Phóng to pipeline 11 chu kỳ lõi mlp_xor_core](docs/images/TH0_waveform_core_zoom.png)
+#### Phóng to một chu trình suy luận `XOR (0,1)` trong `11` chu kỳ (`state: 0 → 11 → 0`)
+![Phóng to chu trình 11 chu kỳ lõi mlp_xor_core](docs/images/TH0_waveform_core_zoom.png)
 
-#### Toàn cảnh mô phỏng toàn khối IP `mlp_xor_ip_v1_0` qua bus AXI4-Lite (`13/13 PASS`, `5.015 ns`)
+#### Toàn cảnh mô phỏng toàn khối IP `mlp_xor_ip_v1_0` qua bus AXI4-Lite (`13/13 PASS`, `5015 ns`)
 ![Mô phỏng toàn cảnh IP AXI4-Lite](docs/images/TH0_waveform_ip.png)
 
 #### Phóng to giao dịch AXI4-Lite pha `CHK_ID` (`0x04 → 0x4D580000`) và `LOAD_XOR` (`0x08–0x20`)
@@ -136,7 +137,7 @@ Xem trực tiếp video kiểm thử 4 kịch bản thực tế (chế độ `XO
 
 #### Trường hợp 4: Nạp trọng số động từ PC qua UART (Kiểu B — cổng `AND` và `XNOR`)
 
-| Python huấn luyện mới & truyền cổng `AND` (`4/4 PASS`) | Nhập thủ công `19` tham số `XNOR` qua phím `w` (`4/4 PASS`) |
+| Python huấn luyện mới & truyền cổng `AND` (`4/4 PASS`) | Nhập thủ công gói `19` số nguyên `XNOR` qua phím `w` (`4/4 PASS`) |
 | :---: | :---: |
 | ![TH4a UART AND](docs/images/TH4a_uart_and.png) | ![TH4b UART XNOR](docs/images/TH4b_uart_xnor.png) |
 
